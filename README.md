@@ -6,7 +6,7 @@ A ROS 2 Humble workspace for learning robot modelling, simulation and control. I
 |---|---|
 | [`my_robot_description`](my_robot_description/) | 2-DOF planar robotic arm — Gazebo + RViz, `arm_trajectory_controller` |
 | [`scara_robot_description`](scara_robot_description/) | 4-DOF ABB-style SCARA robot (RRPR) — Gazebo + RViz, `scara_trajectory_controller` |
-| [`scara_control`](scara_control/) | Python action client (`pick_and_place_client.py`) that runs an automated pick cycle on the SCARA from predefined joint angles |
+| [`scara_control`](scara_control/) | Python action clients for the SCARA: an automated pick cycle from predefined joint angles, and Cartesian control using inverse kinematics |
 | [`my_robot_interfaces`](my_robot_interfaces/) | Custom messages, services and actions |
 | [`my_project`](my_project/) | Python nodes used while learning ROS 2 basics |
 
@@ -114,7 +114,7 @@ source install/setup.bash
 
 Each command below needs a sourced terminal (`source ~/ros2_wsv1/install/setup.bash`).
 
-### 2-DOF Robotic Arm (`my_robot_description`)
+# 2-DOF Robotic Arm (`my_robot_description`)
 
 **Terminal 1 — launch the simulation:**
 
@@ -138,7 +138,7 @@ ros2 action send_goal /arm_trajectory_controller/follow_joint_trajectory control
 
 📄 Full command reference, including the position + velocity + acceleration variant: [`my_robot_description/Commands-used.md`](my_robot_description/Commands-used.md)
 
-### ABB SCARA Robot (`scara_robot_description`)
+# ABB SCARA Robot (`scara_robot_description`)
 
 **Terminal 1 — launch the simulation:**
 
@@ -163,7 +163,7 @@ ros2 action send_goal /scara_trajectory_controller/follow_joint_trajectory contr
 
 📄 Full command reference, including how the package was created: [`scara_robot_description/Commands _used_in_scara_pkg.md`](scara_robot_description/Commands%20_used_in_scara_pkg.md)
 
-### Automated Pick Cycle (`scara_control`)
+# Automated Pick Cycle (`scara_control`)
 
 Instead of typing the action goal by hand, the `pick_and_place` node sends the whole cycle from Python.
 
@@ -197,9 +197,43 @@ The node waits for `/scara_trajectory_controller/follow_joint_trajectory`, then 
 
 While the arm moves, it logs the live position error of all four joints. When the trajectory finishes, it reports whether the cycle succeeded, then exits.
 
-> **Current limitations:** the joint angles are predefined (no inverse kinematics yet), each run performs one cycle (no loop yet), and there is no place station or gripper.
+> **Current limitations:** this node uses predefined joint angles (for Cartesian targets, see the inverse kinematics section below), each run performs one cycle (no loop yet), and there is no place station or gripper.
 
 📄 Package creation command: [`scara_control/Commands_used_in_control_package.md`](scara_control/Commands_used_in_control_package.md)
+
+# Inverse Kinematics (IK) Implementation on the Arm
+
+The `interactive_scara` node moves the SCARA to a tool position and yaw that you type, instead of predefined joint angles. It solves the closed-form inverse kinematics for `(x, y, z, yaw)`, then sends the resulting joint angles to `scara_trajectory_controller` as a 3-second move.
+
+**Terminal 1 — build and launch the simulation (Gazebo + RViz):**
+
+```bash
+cd ~/ros2_wsv1
+colcon build
+source install/setup.bash
+ros2 launch scara_robot_description scara_gazebo.launch.py
+```
+
+**Terminal 2 — start the interactive controller:**
+
+```bash
+cd ~/ros2_wsv1
+source install/setup.bash
+ros2 run scara_control interactive_cartesian_scara
+```
+
+At the prompt, enter `X Y Z YAW` separated by spaces (metres and radians), or `q` to quit. These are the test values used:
+
+| Input | Solved `[j1, j2, j3, j4]` | What happens |
+|---|---|---|
+| `0.40 0.25 0.245 0.0` | `[1.247, -1.5232, 0.0, 0.2762]` | Swings to a front-left hover |
+| `0.40 0.25 0.125 0.0` | `[1.247, -1.5232, -0.12, 0.2762]` | Lowers the quill 12 cm |
+| `0.35 -0.30 0.180 1.57` | `[0.0, -1.5708, -0.065, 3.1408]` | Swings to the front-right at mid-height and turns the tool to 90° |
+| `1.50 0.00 0.200 0.0` | none | Rejected as out of reach, so the robot does not move |
+
+▶️ [Watch the inverse kinematics simulation](videos/Scara_robot_simulation_with_Ik_DEC_8.webm). If the video does not open, click "view raw".
+
+📄 More detail: [`scara_control/README.md`](scara_control/README.md#cartesian-control-with-inverse-kinematics) · Derivation: [`Scara_inverse_kinematics.md`](scara_control/scara_control/Scara_inverse_kinematics.md)
 
 ---
 
@@ -223,7 +257,7 @@ Quintic splines give smooth position, velocity and acceleration profiles, which 
 src/
 ├── my_robot_description/       # 2-DOF arm: urdf/, config/, launch/
 ├── scara_robot_description/    # SCARA robot: urdf/, config/, launch/
-├── scara_control/              # SCARA pick-cycle action client (pick_and_place_client.py)
+├── scara_control/              # SCARA action clients and inverse kinematics solver
 ├── my_robot_interfaces/        # Custom msg / srv / action definitions
 ├── my_project/                 # Python learning nodes
 └── videos/                     # Demo recordings and screenshots

@@ -124,6 +124,10 @@ Enter these one at a time:
 | `0.35 -0.30 0.180 1.57` | `[0.0, -1.5708, -0.065, 3.1408]` | Swings to the front-right at mid-height and turns the tool to 90° |
 | `1.50 0.00 0.200 0.0` | none | Rejected: radius 1.50 m is out of reach, so the robot does not move |
 
+### Demo video
+
+▶️ [Watch the inverse kinematics simulation](../videos/Scara_robot_simulation_with_Ik_DEC_8.webm). If it does not open, click "view raw".
+
 ---
 
 ## The pick cycle
