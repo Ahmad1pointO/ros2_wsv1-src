@@ -22,9 +22,25 @@ setup(
             'pytest',
         ],
     },
+    # entry_points={
+    #     'console_scripts': [
+    #         'pick_and_place = scara_control.pick_and_place_client:main',
+    #     ],
+    # },
+    # entry_points={
+    #     'console_scripts': [
+    #         'pick_and_place = scara_control.pick_and_place_client:main',
+    #         'cartesian_pick_and_place = scara_control.cartesian_pick_and_place:main',
+    #     ],
+    # },
+
     entry_points={
         'console_scripts': [
             'pick_and_place = scara_control.pick_and_place_client:main',
+            'cartesian_pick_and_place = scara_control.cartesian_pick_and_place:main',
+            'interactive_scara = scara_control.interactive_cartesian_scara:main',
         ],
     },
+
+
 )

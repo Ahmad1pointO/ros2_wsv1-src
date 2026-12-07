@@ -2,7 +2,7 @@
 
 A ROS 2 Humble Python package that commands the 4-DOF ABB-style SCARA robot from [`scara_robot_description`](../scara_robot_description/).
 
-Its `pick_and_place` node is an action client for the robot's Joint Trajectory Controller. Instead of typing a long `ros2 action send_goal` command by hand, you run one node and it performs a complete pick cycle from predefined joint angles.
+Its nodes are action clients for the robot's Joint Trajectory Controller, so you don't have to type a long `ros2 action send_goal` command by hand. `pick_and_place` performs a pick cycle from predefined joint angles, and [`interactive_scara`](#cartesian-control-with-inverse-kinematics) moves the tool to coordinates you type.
 
 ![ABB SCARA running the predefined pick cycle in Gazebo and RViz](../videos/ABB_Scara_in_action_with_predefined_path.png)
 
@@ -70,6 +70,62 @@ To build only this package, run `colcon build --packages-select scara_control`.
 
 ---
 
+## Cartesian control with inverse kinematics
+
+The `interactive_scara` node lets you type a tool position and yaw instead of joint angles. It solves the inverse kinematics (IK), then sends the result to the same trajectory controller as a 3-second move.
+
+| File | Purpose |
+|---|---|
+| [`scara_ik_solver.py`](scara_control/scara_ik_solver.py) | Closed-form IK: `(x, y, z, yaw)` to `[j1, j2, j3, j4]` |
+| [`interactive_cartesian_scara.py`](scara_control/interactive_cartesian_scara.py) | Terminal prompt that moves the robot to each target |
+| [`Scara_inverse_kinematics.md`](scara_control/Scara_inverse_kinematics.md) | Full derivation of the equations |
+
+In short, the elbow angle comes from the law of cosines, the shoulder angle from `atan2`, the quill from `z - 0.245`, and the wrist from `yaw - j1 - j2`. The interactive node always uses the solution with a negative elbow angle (`elbow_up=True`).
+
+### Run it
+
+**Terminal 1: build and launch the SCARA simulation (Gazebo + RViz)**
+
+```bash
+cd ~/ros2_wsv1
+colcon build
+source install/setup.bash
+ros2 launch scara_robot_description scara_gazebo.launch.py
+```
+
+Wait until Gazebo shows the robot and the terminal shows that both `joint_state_broadcaster` and `scara_trajectory_controller` are active.
+
+**Terminal 2: start the interactive controller**
+
+```bash
+cd ~/ros2_wsv1
+source install/setup.bash
+ros2 run scara_control interactive_cartesian_scara
+```
+
+At the prompt, enter four numbers separated by spaces, `X Y Z YAW`. Enter `q` to quit.
+
+| Input | Meaning | Range |
+|---|---|---|
+| `X`, `Y` | Tool position in metres | `sqrt(X² + Y²)` from 0.05 to 0.65 |
+| `Z` | Tool tip height in metres | 0.095 to 0.245 |
+| `YAW` | Tool orientation in radians | for example `0.0` or `1.57` |
+
+A point inside the radius range can still be rejected if it needs a joint to go past its limit.
+
+### Test coordinates
+
+Enter these one at a time:
+
+| Input | Solved `[j1, j2, j3, j4]` | What happens |
+|---|---|---|
+| `0.40 0.25 0.245 0.0` | `[1.247, -1.5232, 0.0, 0.2762]` | Swings to a front-left hover |
+| `0.40 0.25 0.125 0.0` | `[1.247, -1.5232, -0.12, 0.2762]` | Lowers the quill 12 cm |
+| `0.35 -0.30 0.180 1.57` | `[0.0, -1.5708, -0.065, 3.1408]` | Swings to the front-right at mid-height and turns the tool to 90° |
+| `1.50 0.00 0.200 0.0` | none | Rejected: radius 1.50 m is out of reach, so the robot does not move |
+
+---
+
 ## The pick cycle
 
 The node sends one goal containing three waypoints. Each waypoint includes positions, velocities and accelerations, so the controller follows a smooth quintic spline between them.
@@ -119,6 +175,6 @@ Edit the waypoints in `send_pick_and_place_goal()` in [`scara_control/pick_and_p
 
 ## Current limitations and next steps
 
-- **Predefined joint angles:** there is no inverse kinematics yet. The next step is to give the robot X, Y, Z and yaw coordinates and calculate the joint angles.
+- **Joint-space motion:** Cartesian targets are converted to joint angles, so the tool does not travel in a straight line between them.
 - **One cycle per run:** the node does not loop yet.
 - **No place step:** there is no place station or gripper yet.
